@@ -1,0 +1,13 @@
+{
+  "name": "KustVåg – Surf & Kustväder",
+  "short_name": "KustVåg",
+  "description": "Live surfprognoser för Halland och Skåne",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060f18",
+  "theme_color": "#0a1827",
+  "lang": "sv",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

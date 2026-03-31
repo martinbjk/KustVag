@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#060f18" />
+  <meta name="description" content="Live surfprognoser för Halland och Skåne" />
+  <title>KustVåg – Surf & Kustväder</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --deep:   #060f18;
+      --dark:   #0a1827;
+      --mid:    #0d2535;
+      --card:   #0f2d40;
+      --border: #1e4a6a;
+      --blue:   #00b4d8;
+      --cyan:   #00d4aa;
+      --muted:  #4a9ab0;
+      --dim:    #2a4a5a;
+      --text:   #b0d0dc;
+      --white:  #e8f4f8;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Rajdhani', system-ui, sans-serif;
+      background: var(--deep);
+      color: var(--white);
+      min-height: 100dvh;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0,80,140,0.4) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 90% 110%, rgba(0,40,80,0.25) 0%, transparent 50%);
+    }
+
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background-image: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.04) 3px, rgba(0,0,0,0.04) 4px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Scrollbar ──────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--dark); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Layout ─────────────────────────────────── */
+    #app { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 0 16px 60px; }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(6,15,24,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(30,74,106,0.5);
+      padding: 12px 16px;
+      margin: 0 -16px;
+    }
+
+    .header-inner {
+      max-width: 860px; margin: 0 auto;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px;
+    }
+    .logo svg { color: var(--blue); }
+    .logo span { color: var(--white); }
+    .logo em { color: var(--blue); font-style: normal; }
+
+    /* ── Spot selector ──────────────────────────── */
+    .spot-select-wrap { flex: 1; min-width: 180px; max-width: 280px; }
+
+    select {
+      width: 100%;
+      background: var(--mid);
+      border: 1px solid var(--border);
+      color: var(--white);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%234a9ab0' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+    select:focus { border-color: var(--blue); }
+    optgroup { font-weight: 700; color: var(--muted); }
+
+    /* ── Header buttons ─────────────────────────── */
+    .header-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+    .icon-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); padding: 7px; border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { background: var(--border); color: var(--white); }
+
+    .last-updated {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem; color: var(--dim);
+      white-space: nowrap;
+    }
+
+    /* ── Section labels ─────────────────────────── */
+    .section-label {
+      font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--dim); margin-bottom: 10px; margin-top: 24px;
+    }
+
+    /* ── Spot info ──────────────────────────────── */
+    .spot-info { padding: 16px 0 4px; }
+    .spot-info h1 { font-size: 1.6rem; font-weight: 700; color: var(--white); }
+    .spot-info p { font-size: 0.9rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── Rating banner ──────────────────────────── */
+    .rating-banner {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; border-radius: 12px; border: 1px solid;
+      margin-bottom: 12px;
+    }
+    .rating-label-text { font-size: 0.8rem; color: var(--muted); }
+    .rating-right { display: flex; align-items: center; gap: 10px; }
+    .rating-bar-wrap { width: 100px; height: 6px; background: var(--mid); border-radius: 3px; overflow: hidden; }
+    .rating-bar { height: 100%; border-radius: 3px; transition: width 0.7s ease; }
+    .rating-chip { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; }
+
+    /* ── Main grid ──────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .main-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .card {
+      background: var(--mid);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .card-wave {
+      grid-column: span 2;
+      background: linear-gradient(135deg, var(--mid), var(--dark));
+    }
+
+    .card-label {
+      font-size: 0.65rem; font-weight: 700;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    .big-value {
+      font-size: 3.2rem; font-weight: 900;
+      color: var(--white); line-height: 1;
+    }
+
+    .big-unit { font-size: 0.85rem; color: var(--blue); font-weight: 600; margin-top: 3px; }
+    .sub-value { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+
+    .med-value {
+      font-size: 1.8rem; font-weight: 800;
+      color: var(--white); line-height: 1.1;
+    }
+
+    /* ── Compass grid ───────────────────────────── */
+    .compass-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-top: 10px;
+    }
+
+    .compass-card {
+      background: var(--mid); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+
+    .compass-title {
+      font-size: 0.65rem; font-weight: 700;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    svg.compass { overflow: visible; }
+
+    .compass-dir {
+      text-align: center;
+      font-size: 1rem; font-weight: 700; color: var(--white);
+    }
+    .compass-deg {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem; color: var(--dim);
+    }
+
+    /* ── Weather extras ─────────────────────────── */
+    .extras-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-top: 10px;
+    }
+    @media (max-width: 480px) { .extras-grid { grid-template-columns: 1fr 1fr; } }
+
+    .extra-card {
+      background: var(--mid); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .extra-emoji { font-size: 1.3rem; }
+    .extra-label { font-size: 0.7rem; color: var(--muted); }
+    .extra-val { font-size: 0.95rem; font-weight: 700; color: var(--white); margin-top: 1px; }
+
+    /* ── Wave graph ─────────────────────────────── */
+    .graph-card {
+      background: var(--mid); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-top: 10px;
+    }
+
+    .graph-wrap { width: 100%; overflow-x: auto; }
+
+    canvas#waveChart { width: 100% !important; max-height: 160px; }
+
+    /* ── Forecast ───────────────────────────────── */
+    .forecast-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .forecast-day {
+      background: var(--mid); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .forecast-day.today { border-color: var(--blue); background: #0d2d42; }
+    .forecast-day:hover { border-color: var(--muted); }
+
+    .forecast-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; cursor: pointer;
+      user-select: none;
+    }
+
+    .fc-day { width: 48px; flex-shrink: 0; }
+    .fc-day-name { font-size: 0.85rem; font-weight: 700; color: var(--white); }
+    .fc-day-name.today-label { color: var(--blue); }
+    .fc-date { font-size: 0.7rem; color: var(--dim); font-family: 'Space Mono', monospace; }
+
+    .fc-icon { font-size: 1.2rem; flex-shrink: 0; }
+
+    .fc-wave {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 0.9rem; font-weight: 700; color: var(--white);
+      flex-shrink: 0;
+    }
+
+    .fc-wind {
+      font-size: 0.85rem; color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .fc-temp { font-size: 0.85rem; color: var(--text); margin-left: auto; flex-shrink: 0; }
+
+    .fc-chip {
+      font-size: 0.65rem; font-weight: 700;
+      letter-spacing: 0.1em; padding: 2px 7px;
+      border-radius: 20px; flex-shrink: 0;
+    }
+
+    .fc-chevron {
+      color: var(--dim); transition: transform 0.2s; flex-shrink: 0;
+      font-size: 0.8rem;
+    }
+    .forecast-day.open .fc-chevron { transform: rotate(180deg); }
+
+    /* ── Hourly table ───────────────────────────── */
+    .hourly-wrap {
+      display: none; border-top: 1px solid var(--border);
+      background: #091927; overflow-x: auto;
+    }
+    .forecast-day.open .hourly-wrap { display: block; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 460px; }
+    thead th {
+      padding: 7px 10px; text-align: center;
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--dim);
+      border-bottom: 1px solid var(--border);
+    }
+    thead th:first-child { text-align: left; }
+    tbody tr { border-bottom: 1px solid rgba(30,74,106,0.3); transition: background 0.1s; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    tbody td { padding: 7px 10px; text-align: center; color: var(--text); }
+    tbody td:first-child { text-align: left; font-family: 'Space Mono', monospace; color: var(--muted); font-size: 0.72rem; }
+    .td-wave { font-weight: 700; color: var(--white); }
+
+    /* ── Loading / error ────────────────────────── */
+    .skeleton { background: linear-gradient(90deg, var(--mid) 25%, var(--card) 50%, var(--mid) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 16px; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .error-box {
+      background: rgba(100,20,20,0.3); border: 1px solid rgba(200,50,50,0.4);
+      border-radius: 14px; padding: 20px; text-align: center;
+      color: #ff8080; font-size: 0.9rem;
+    }
+
+    /* ── Spinner ────────────────────────────────── */
+    .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer ─────────────────────────────────── */
+    footer {
+      text-align: center; padding: 32px 0 0;
+      border-top: 1px solid rgba(30,74,106,0.3);
+      margin-top: 40px;
+      font-size: 0.75rem; color: var(--dim); line-height: 1.8;
+    }
+
+    /* ── Fade in ────────────────────────────────── */
+    .fade-in { animation: fadeUp 0.35s ease forwards; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <!-- Logo -->
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12 Q6 8 10 12 Q14 16 18 12 Q20 10 22 11"/>
+        <path d="M2 17 Q6 13 10 17 Q14 21 18 17 Q20 15 22 16" opacity="0.5"/>
+      </svg>
+      <span>Kust<em>Våg</em></span>
+    </div>
+
+    <!-- Spot selector -->
+    <div class="spot-select-wrap">
+      <select id="spotSelect" aria-label="Välj surfspot">
+        <optgroup label="Halland">
+          <option value="apelviken">Apelviken</option>
+          <option value="skrea">Skrea Strand</option>
+          <option value="ringenas">Ringenäs</option>
+          <option value="tylosand">Tylösand</option>
+          <option value="skaret">Skäret</option>
+        </optgroup>
+        <optgroup label="Skåne">
+          <option value="molle">Mölle</option>
+          <option value="kaseberga">Kåseberga</option>
+          <option value="baskemolla">Baskemölla</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="header-actions">
+      <span class="last-updated" id="lastUpdated"></span>
+      <button class="icon-btn" id="refreshBtn" title="Uppdatera">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9 9 0 0 0-6.36 2.64L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9 9 0 0 0 6.36-2.64L21 16"/><path d="M16 16h5v5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div id="app">
+  <!-- Spot info -->
+  <div class="spot-info" id="spotInfo">
+    <h1 id="spotName">Apelviken</h1>
+    <p id="spotDesc">Hallands mest kända surfspot – sandstrand med bra SW-dyning</p>
+  </div>
+
+  <!-- Current conditions -->
+  <div class="section-label">Just nu</div>
+  <div id="currentSection">
+    <div style="height:160px" class="skeleton"></div>
+  </div>
+
+  <!-- Graph -->
+  <div class="section-label">Våghöjd & Vind – 7 dagar</div>
+  <div class="graph-card">
+    <div class="graph-wrap">
+      <canvas id="waveChart" height="140"></canvas>
+    </div>
+  </div>
+
+  <!-- Forecast -->
+  <div class="section-label">7-Dagarsprognos</div>
+  <div class="forecast-list" id="forecastList">
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+    <div style="height:52px" class="skeleton"></div>
+  </div>
+
+  <footer>
+    <div>Data: Open-Meteo Marine API – gratis, ingen API-nyckel krävs</div>
+    <div>KustVåg &copy; 2026 – öppen källkod</div>
+  </footer>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+
+<script>
+// ── Spot data ──────────────────────────────────────────────────────────────
+const SPOTS = {
+  apelviken:  { name: "Apelviken",    region: "Halland", lat: 57.1167, lon: 12.2667, desc: "Hallands mest kända surfspot – sandstrand med bra SW-dyning" },
+  skrea:      { name: "Skrea Strand", region: "Halland", lat: 56.9000, lon: 12.5000, desc: "Bred sandstrand söder om Falkenberg, bra vid V-dyning" },
+  ringenas:   { name: "Ringenäs",     region: "Halland", lat: 56.7167, lon: 12.6500, desc: "Klassisk Hallandsspots med W-dyning och lång sandstrand" },
+  tylosand:   { name: "Tylösand",     region: "Halland", lat: 56.6667, lon: 12.6167, desc: "Legendarisk strand utanför Halmstad, fin SW–V dyning" },
+  skaret:     { name: "Skäret",       region: "Halland", lat: 56.5333, lon: 12.7000, desc: "Mer skyddad spot söder om Halmstad, bra vid NV-dyning" },
+  molle:      { name: "Mölle",        region: "Skåne",   lat: 56.2833, lon: 12.5000, desc: "Kullabergs skydd ger unika NV-förhållanden" },
+  kaseberga:  { name: "Kåseberga",   region: "Skåne",   lat: 55.3833, lon: 14.0667, desc: "Ales Stenar-kusten – S-dyning från Östersjön" },
+  baskemolla: { name: "Baskemölla",  region: "Skåne",   lat: 55.5500, lon: 14.1167, desc: "Pebble beach med kraftig Östersjödyning vid rätt vind" },
+};
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const COMPASS = ["N","NNO","NO","ONO","O","OSO","SO","SSO","S","SSV","SV","VSV","V","VNV","NV","NNV"];
+function deg2comp(d) { return COMPASS[Math.round(d / 22.5) % 16]; }
+function fmtWave(m) { return m == null ? "–" : (Math.round(m * 10) / 10).toFixed(1); }
+function msToKnots(ms) { return Math.round(ms * 1.94384); }
+
+function weatherEmoji(code) {
+  if (code === 0) return "☀️";
+  if (code <= 2)  return "🌤️";
+  if (code === 3) return "☁️";
+  if (code <= 49) return "🌫️";
+  if (code <= 59) return "🌦️";
+  if (code <= 69) return "🌧️";
+  if (code <= 79) return "❄️";
+  if (code <= 84) return "🌧️";
+  return "⛈️";
+}
+
+function weatherLabel(code) {
+  if (code === 0) return "Klart";
+  if (code <= 2)  return "Halvklart";
+  if (code === 3) return "Mulet";
+  if (code <= 49) return "Dimma";
+  if (code <= 59) return "Duggregn";
+  if (code <= 69) return "Regn";
+  if (code <= 79) return "Snö";
+  if (code <= 84) return "Skurar";
+  return "Åska";
+}
+
+function surfRating(h, p) {
+  if (h == null || p == null) return { score: 0, label: "–", color: "#6b7280" };
+  const s = Math.min(100, Math.round(h * 20 + p * 2));
+  if (s >= 80) return { score: s, label: "EPIC",     color: "#00d4aa" };
+  if (s >= 60) return { score: s, label: "BRA",      color: "#00b4d8" };
+  if (s >= 40) return { score: s, label: "RIDBART",  color: "#f59e0b" };
+  if (s >= 20) return { score: s, label: "SVAGT",    color: "#ef4444" };
+  return       { score: s, label: "FLAT",      color: "#6b7280" };
+}
+
+const SV_DAYS  = ["Sön","Mån","Tis","Ons","Tor","Fre","Lör"];
+const SV_MONTHS = ["jan","feb","mar","apr","maj","jun","jul","aug","sep","okt","nov","dec"];
+function svDay(d)  { const dt = new Date(d); return SV_DAYS[dt.getDay()]; }
+function svDate(d) { const dt = new Date(d); return `${dt.getDate()} ${SV_MONTHS[dt.getMonth()]}`; }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function nowHour() { return new Date().getHours(); }
+
+// ── Compass SVG ────────────────────────────────────────────────────────────
+function compassSVG(deg, type) {
+  const arrowColor = type === "wind" ? "#00b4d8" : "#0096c7";
+  const d = deg ?? 0;
+  return `
+  <svg class="compass" width="90" height="90" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="46" fill="none" stroke="#1e3a4a" stroke-width="2"/>
+    <circle cx="50" cy="50" r="42" fill="#0a1e2d"/>
+    ${[0,45,90,135,180,225,270,315].map(a => {
+      const maj = a%90===0, r1=a*Math.PI/180, o=40, i=maj?32:36;
+      return `<line x1="${50+Math.sin(r1)*i}" y1="${50-Math.cos(r1)*i}" x2="${50+Math.sin(r1)*o}" y2="${50-Math.cos(r1)*o}" stroke="${maj?"#4a7c8c":"#2a4a5a"}" stroke-width="${maj?2:1}"/>`;
+    }).join("")}
+    <text x="50" y="16" text-anchor="middle" dominant-baseline="middle" fill="#4a9ab0" font-size="9" font-family="monospace" font-weight="bold">N</text>
+    <text x="87" y="54" text-anchor="middle" dominant-baseline="middle" fill="#4a9ab0" font-size="9" font-family="monospace" font-weight="bold">O</text>
+    <text x="50" y="90" text-anchor="middle" dominant-baseline="middle" fill="#4a9ab0" font-size="9" font-family="monospace" font-weight="bold">S</text>
+    <text x="13" y="54" text-anchor="middle" dominant-baseline="middle" fill="#4a9ab0" font-size="9" font-family="monospace" font-weight="bold">V</text>
+    <g style="transform-origin:50px 50px; transform:rotate(${d}deg); transition:transform 0.6s ease">
+      <polygon points="50,14 54,50 50,46 46,50" fill="${arrowColor}" opacity="0.9"/>
+      <polygon points="50,86 54,50 50,54 46,50" fill="#1e3a4a" opacity="0.7"/>
+    </g>
+    <circle cx="50" cy="50" r="4" fill="${arrowColor}"/>
+    <circle cx="50" cy="50" r="2" fill="#0a1e2d"/>
+  </svg>`;
+}
+
+// ── State ──────────────────────────────────────────────────────────────────
+let currentSpotId = "apelviken";
+let chartInstance = null;
+const REFRESH_MS = 30 * 60 * 1000;
+let refreshTimer = null;
+
+// ── API fetch ──────────────────────────────────────────────────────────────
+async function fetchData(lat, lon) {
+  const BASE_MARINE  = "https://marine-api.open-meteo.com/v1/marine";
+  const BASE_WEATHER = "https://api.open-meteo.com/v1/forecast";
+
+  const [mRes, wRes] = await Promise.all([
+    fetch(`${BASE_MARINE}?latitude=${lat}&longitude=${lon}` +
+      `&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature` +
+      `&daily=wave_height_max,wave_direction_dominant,wave_period_max,swell_wave_height_max` +
+      `&hourly=wave_height,wave_direction,wave_period` +
+      `&forecast_days=7&timezone=Europe%2FStockholm`),
+    fetch(`${BASE_WEATHER}?latitude=${lat}&longitude=${lon}` +
+      `&current=temperature_2m,wind_speed_10m,wind_direction_10m,weather_code,precipitation,cloud_cover` +
+      `&daily=temperature_2m_max,temperature_2m_min,weather_code,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_probability_max` +
+      `&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weather_code` +
+      `&forecast_days=7&timezone=Europe%2FStockholm`)
+  ]);
+
+  if (!mRes.ok || !wRes.ok) throw new Error("API-fel");
+  const [m, w] = await Promise.all([mRes.json(), wRes.json()]);
+  return { m, w };
+}
+
+// ── Render current ─────────────────────────────────────────────────────────
+function renderCurrent(m, w) {
+  const cur = m.current, wcur = w.current;
+  const rating = surfRating(cur.wave_height, cur.wave_period);
+
+  document.getElementById("currentSection").innerHTML = `
+  <div class="fade-in">
+    <!-- Rating banner -->
+    <div class="rating-banner" style="background:${rating.color}18; border-color:${rating.color}40; margin-bottom:10px;">
+      <span class="rating-label-text">Surfkvalitet just nu</span>
+      <div class="rating-right">
+        <div class="rating-bar-wrap"><div class="rating-bar" style="width:${rating.score}%; background:${rating.color}"></div></div>
+        <span class="rating-chip" style="color:${rating.color}">${rating.label}</span>
+      </div>
+    </div>
+
+    <!-- Main grid -->
+    <div class="main-grid">
+      <!-- Wave height -->
+      <div class="card card-wave">
+        <div class="card-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M2 12 Q6 8 10 12 Q14 16 18 12 Q20 10 22 11"/></svg>
+          Våghöjd
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start">
+          <div>
+            <div class="big-value">${fmtWave(cur.wave_height)}</div>
+            <div class="big-unit">meter</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:0.7rem;color:var(--muted)">Period</div>
+            <div class="med-value">${cur.wave_period != null ? Math.round(cur.wave_period)+"s" : "–"}</div>
+            ${cur.swell_wave_height != null ? `<div class="sub-value">Dyning: ${fmtWave(cur.swell_wave_height)}m</div>` : ""}
+          </div>
+        </div>
+      </div>
+
+      <!-- Wind -->
+      <div class="card">
+        <div class="card-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+          Vind
+        </div>
+        <div class="med-value">${wcur.wind_speed_10m != null ? Math.round(wcur.wind_speed_10m) : "–"}</div>
+        <div class="big-unit">m/s · ${wcur.wind_speed_10m != null ? msToKnots(wcur.wind_speed_10m) : "–"} kn</div>
+      </div>
+
+      <!-- Temp -->
+      <div class="card">
+        <div class="card-label">🌡️ Temperatur</div>
+        <div class="med-value">${wcur.temperature_2m != null ? Math.round(wcur.temperature_2m)+"°" : "–"}</div>
+        ${m.current.sea_surface_temperature != null ? `<div class="big-unit">Vatten: ${Math.round(m.current.sea_surface_temperature)}°C</div>` : ""}
+      </div>
+    </div>
+
+    <!-- Compass row -->
+    <div class="compass-grid">
+      <div class="compass-card">
+        <div class="compass-title">Vindrikning</div>
+        ${compassSVG(wcur.wind_direction_10m, "wind")}
+        <div class="compass-dir">${wcur.wind_direction_10m != null ? deg2comp(wcur.wind_direction_10m) : "–"}</div>
+        <div class="compass-deg">${wcur.wind_direction_10m != null ? Math.round(wcur.wind_direction_10m)+"°" : ""}</div>
+      </div>
+      <div class="compass-card">
+        <div class="compass-title">Vågrikning</div>
+        ${compassSVG(cur.wave_direction, "wave")}
+        <div class="compass-dir">${cur.wave_direction != null ? deg2comp(cur.wave_direction) : "–"}</div>
+        <div class="compass-deg">${cur.wave_direction != null ? Math.round(cur.wave_direction)+"°" : ""}</div>
+      </div>
+    </div>
+
+    <!-- Extras -->
+    <div class="extras-grid">
+      <div class="extra-card">
+        <span class="extra-emoji">${weatherEmoji(wcur.weather_code)}</span>
+        <div><div class="extra-label">Väder</div><div class="extra-val">${weatherLabel(wcur.weather_code)}</div></div>
+      </div>
+      <div class="extra-card">
+        <span class="extra-emoji">💧</span>
+        <div><div class="extra-label">Nederbörd</div><div class="extra-val">${wcur.precipitation != null ? wcur.precipitation+" mm" : "–"}</div></div>
+      </div>
+      <div class="extra-card">
+        <span class="extra-emoji">☁️</span>
+        <div><div class="extra-label">Molnighet</div><div class="extra-val">${wcur.cloud_cover != null ? Math.round(wcur.cloud_cover)+"%" : "–"}</div></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Render chart ───────────────────────────────────────────────────────────
+function renderChart(mHourly, wHourly) {
+  const labels = [], waveData = [], windData = [];
+  const times = mHourly.time || [];
+
+  times.forEach((t, i) => {
+    const h = new Date(t).getHours();
+    if (h % 6 === 0) {
+      const d = new Date(t);
+      labels.push(`${SV_DAYS[d.getDay()]} ${String(h).padStart(2,"0")}:00`);
+      waveData.push(+(mHourly.wave_height[i] ?? 0).toFixed(1));
+      windData.push(+((wHourly.wind_speed_10m[i] ?? 0)).toFixed(1));
+    }
+  });
+
+  if (chartInstance) chartInstance.destroy();
+
+  const ctx = document.getElementById("waveChart").getContext("2d");
+  chartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Våg (m)",
+          data: waveData,
+          borderColor: "#00b4d8",
+          backgroundColor: "rgba(0,180,216,0.12)",
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 0,
+        },
+        {
+          label: "Vind (m/s)",
+          data: windData,
+          borderColor: "#00d4aa",
+          backgroundColor: "rgba(0,212,170,0.06)",
+          borderWidth: 1.5,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 0,
+          borderDash: [4, 3],
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { labels: { color: "#4a9ab0", font: { family: "Rajdhani", size: 12 }, boxWidth: 16 } },
+        tooltip: {
+          backgroundColor: "#0a1e2d",
+          borderColor: "#1e4a6a",
+          borderWidth: 1,
+          titleColor: "#4a9ab0",
+          bodyColor: "#b0d0dc",
+          titleFont: { family: "Space Mono", size: 10 },
+        }
+      },
+      scales: {
+        x: { ticks: { color: "#4a7c8c", font: { family: "Space Mono", size: 9 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { color: "rgba(30,74,106,0.3)" } },
+        y: { ticks: { color: "#4a7c8c", font: { family: "Space Mono", size: 10 } }, grid: { color: "rgba(30,74,106,0.3)" } }
+      }
+    }
+  });
+}
+
+// ── Render hourly table ────────────────────────────────────────────────────
+function renderHourlyTable(date, mHourly, wHourly) {
+  const startIdx = (mHourly.time || []).findIndex(t => t.startsWith(date));
+  if (startIdx < 0) return "<p style='padding:12px;color:var(--dim)'>Timdata saknas</p>";
+  const end = startIdx + 24;
+
+  let rows = "";
+  for (let i = startIdx; i < end; i++) {
+    const h = new Date(mHourly.time[i]).getHours();
+    const dim = h < 6 || h >= 20;
+    rows += `<tr style="${dim ? "opacity:0.55" : ""}">
+      <td>${String(h).padStart(2,"0")}:00</td>
+      <td>${weatherEmoji(wHourly.weather_code?.[i] ?? 0)}</td>
+      <td class="td-wave">${fmtWave(mHourly.wave_height?.[i])}m</td>
+      <td>${mHourly.wave_period?.[i] != null ? Math.round(mHourly.wave_period[i])+"s" : "–"}</td>
+      <td>${mHourly.wave_direction?.[i] != null ? deg2comp(mHourly.wave_direction[i]) : "–"}</td>
+      <td>${wHourly.wind_speed_10m?.[i] != null ? Math.round(wHourly.wind_speed_10m[i])+" m/s" : "–"}</td>
+      <td>${wHourly.wind_direction_10m?.[i] != null ? deg2comp(wHourly.wind_direction_10m[i]) : "–"}</td>
+      <td>${wHourly.temperature_2m?.[i] != null ? Math.round(wHourly.temperature_2m[i])+"°" : "–"}</td>
+      <td>${wHourly.precipitation_probability?.[i] != null ? wHourly.precipitation_probability[i]+"%" : "–"}</td>
+    </tr>`;
+  }
+
+  return `<table>
+    <thead><tr>
+      <th>Tid</th><th>☁️</th><th>Våg</th><th>Period</th>
+      <th>Vågrikning</th><th>Vind</th><th>Vindrikt.</th><th>🌡️</th><th>🌧️</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ── Render forecast ────────────────────────────────────────────────────────
+function renderForecast(mDaily, wDaily, mHourly, wHourly) {
+  const today = todayStr();
+  const dates = mDaily.time || [];
+  let html = "";
+
+  dates.forEach((date, i) => {
+    const isToday = date === today;
+    const rating  = surfRating(mDaily.wave_height_max?.[i], mDaily.wave_period_max?.[i]);
+    const emoji   = weatherEmoji(wDaily.weather_code?.[i] ?? 0);
+    const wh      = mDaily.wave_height_max?.[i];
+    const ws      = wDaily.wind_speed_10m_max?.[i];
+    const tmax    = wDaily.temperature_2m_max?.[i];
+
+    html += `
+    <div class="forecast-day ${isToday ? "today" : ""}" data-date="${date}">
+      <div class="forecast-row" onclick="toggleDay(this)">
+        <div class="fc-day">
+          <div class="fc-day-name ${isToday ? "today-label" : ""}">${isToday ? "Idag" : svDay(date)}</div>
+          <div class="fc-date">${svDate(date)}</div>
+        </div>
+        <span class="fc-icon">${emoji}</span>
+        <span class="fc-wave">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#00b4d8" stroke-width="2.5" stroke-linecap="round"><path d="M2 12 Q6 8 10 12 Q14 16 18 12 Q20 10 22 11"/></svg>
+          ${wh != null ? fmtWave(wh)+"m" : "–"}
+        </span>
+        <span class="fc-wind">${ws != null ? Math.round(ws)+" m/s" : ""}</span>
+        <span class="fc-temp">${tmax != null ? Math.round(tmax)+"°" : "–"}</span>
+        <span class="fc-chip" style="color:${rating.color}; background:${rating.color}20">${rating.label}</span>
+        <span class="fc-chevron">▾</span>
+      </div>
+      <div class="hourly-wrap" data-rendered="false" data-date="${date}"></div>
+    </div>`;
+  });
+
+  document.getElementById("forecastList").innerHTML = html;
+
+  // Store hourly data for lazy rendering
+  window._mHourly = mHourly;
+  window._wHourly = wHourly;
+}
+
+// ── Toggle day expand ──────────────────────────────────────────────────────
+function toggleDay(rowEl) {
+  const card  = rowEl.closest(".forecast-day");
+  const wrap  = card.querySelector(".hourly-wrap");
+  const isOpen = card.classList.toggle("open");
+
+  if (isOpen && wrap.dataset.rendered === "false") {
+    wrap.innerHTML = renderHourlyTable(wrap.dataset.date, window._mHourly, window._wHourly);
+    wrap.dataset.rendered = "true";
+  }
+}
+
+// ── Main load ──────────────────────────────────────────────────────────────
+async function loadSpot(spotId) {
+  const spot = SPOTS[spotId];
+  if (!spot) return;
+
+  currentSpotId = spotId;
+
+  // Update header info
+  document.getElementById("spotName").textContent = spot.name;
+  document.getElementById("spotDesc").textContent = spot.desc;
+
+  // Show skeletons
+  document.getElementById("currentSection").innerHTML = `<div style="height:360px" class="skeleton"></div>`;
+  document.getElementById("forecastList").innerHTML   = [1,2,3,4,5,6,7].map(() => `<div style="height:52px" class="skeleton"></div>`).join("");
+
+  // Spin refresh icon
+  const btn = document.getElementById("refreshBtn");
+  btn.querySelector("svg").classList.add("spin");
+
+  try {
+    const { m, w } = await fetchData(spot.lat, spot.lon);
+
+    renderCurrent(m, w);
+    renderChart(m.hourly, w.hourly);
+    renderForecast(m.daily, w.daily, m.hourly, w.hourly);
+
+    const now = new Date();
+    document.getElementById("lastUpdated").textContent =
+      now.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+
+  } catch (err) {
+    document.getElementById("currentSection").innerHTML =
+      `<div class="error-box">⚠️ Kunde inte ladda väderdata.<br><small>${err.message}</small></div>`;
+  } finally {
+    btn.querySelector("svg").classList.remove("spin");
+  }
+}
+
+// ── Events ─────────────────────────────────────────────────────────────────
+document.getElementById("spotSelect").addEventListener("change", e => {
+  loadSpot(e.target.value);
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => loadSpot(currentSpotId), REFRESH_MS);
+});
+
+document.getElementById("refreshBtn").addEventListener("click", () => loadSpot(currentSpotId));
+
+// ── PWA service worker ─────────────────────────────────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+loadSpot("apelviken");
+refreshTimer = setInterval(() => loadSpot(currentSpotId), REFRESH_MS);
+</script>
+</body>
+</html>
